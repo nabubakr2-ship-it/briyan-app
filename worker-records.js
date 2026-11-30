@@ -251,7 +251,7 @@ function renderPayments() {
   let grandPaid = 0;
   if (names.length) {
     html = `<table class="summary-table"><thead><tr>
-      <th>کرێکار</th><th>کۆی پارە</th><th>وەرگیراو</th><th>ماوە</th><th></th>
+      <th>کرێکار</th><th>کۆی پارە</th><th>وەرگیراو</th><th>ماوە</th>
     </tr></thead><tbody>`;
     names.forEach((name) => {
       const total = totals.get(name) || 0;
@@ -265,45 +265,13 @@ function renderPayments() {
         <td>${formatNum(total)} د.ع</td>
         <td>${formatNum(paidAmt)} د.ع</td>
         <td>${formatNum(left)} د.ع</td>
-        <td><button type="button" class="btn-info pay-detail" data-name="${escapeHtml(name)}">وردەکاری</button></td>
       </tr>`;
     });
     html += "</tbody></table>";
   }
   body.innerHTML = html || "<p class='empty-msg'>هیچ کرێکارێک نییە</p>";
-  body.querySelectorAll(".pay-detail").forEach((btn) => {
-    btn.addEventListener("click", () => showPayDetail(btn.dataset.name));
-  });
   document.getElementById("payGrand").textContent =
     `${formatNum(grandTotal)} د.ع — ماوە: ${formatNum(Math.max(0, grandTotal - grandPaid))} د.ع`;
-}
-
-function showPayDetail(name) {
-  const pays = loadJSON(PAYMENTS_KEY).filter((p) => p.workerName === name);
-  let html = `<h3 class="info-section">پارەدانی ${escapeHtml(name)}</h3>`;
-  if (!pays.length) {
-    html += "<p class='empty-msg'>هیچ پارەدانێک نییە</p>";
-  } else {
-    pays.slice().reverse().forEach((p) => {
-      html += `<div class="info-row"><span>${formatDate(p.date)}</span><span>${formatNum(parseFloat(p.amount) || 0)} د.ع <button type="button" class="record-del pay-del" data-id="${p.id}">&times;</button></span></div>`;
-    });
-  }
-  document.getElementById("infoBody").innerHTML = html;
-  document.getElementById("infoPayBtn").style.display = "none";
-  document.getElementById("infoPayAllBtn").style.display = "none";
-  document.getElementById("infoActions").hidden = true;
-  document.getElementById("infoPayBox").hidden = true;
-  document.getElementById("infoModal").hidden = false;
-  document.getElementById("infoBody").querySelectorAll(".pay-del").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      localStorage.setItem(
-        PAYMENTS_KEY,
-        JSON.stringify(loadJSON(PAYMENTS_KEY).filter((x) => x.id !== Number(btn.dataset.id)))
-      );
-      renderPayments();
-      showPayDetail(name);
-    });
-  });
 }
 
 function renderRecords() {
