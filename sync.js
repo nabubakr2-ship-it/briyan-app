@@ -5,6 +5,7 @@ const SYNC_KEYS = [
   "completedWorks",
   "workerEntries",
   "workerAccounts",
+  "workerPayments",
   "myExpenses",
 ];
 const DIRTY_KEY = "sbDirtyKeys";

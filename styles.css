@@ -1191,3 +1191,9 @@ body {
     white-space: nowrap;
   }
 }
+
+.btn-mini {
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
