@@ -1225,3 +1225,29 @@ body {
     word-break: break-word;
   }
 }
+
+@media (max-width: 640px) {
+  #payBody {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #payBody .summary-table {
+    font-size: 0.72rem;
+    min-width: 100%;
+  }
+
+  #payBody .summary-table th,
+  #payBody .summary-table td {
+    padding: 5px 4px;
+    font-size: 0.72rem;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  #payBody .btn-info {
+    padding: 4px 8px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+}
