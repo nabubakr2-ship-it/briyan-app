@@ -18,6 +18,8 @@
         <button type="button" id="tabDay" class="section-btn active">کاری ڕۆژانە</button>
         <button type="button" id="tabExp" class="section-btn">مەسروفات</button>
         <button type="button" id="tabAddr" class="section-btn">ناونیشانی ماڵەکان</button>
+        <button type="button" id="tabFuel" class="section-btn">بەنزین</button>
+        <button type="button" id="totalBtn" class="section-btn">کۆی پارە</button>
       </div>
 
       <form id="dayForm" class="blank-form">
@@ -92,8 +94,18 @@
           </div>
           <div class="form-field">
             <label>لۆکەیشن</label>
-            <button type="button" id="locBtn" class="btn-secondary">گرتنی لۆکەیشن</button>
-            <span id="locStatus" class="loc-status"></span>
+            <div id="addrLocInfo" class="loc-status"></div>
+          </div>
+        </div>
+
+        <div id="secFuel" hidden>
+          <div class="form-field">
+            <label for="fuelAmount">بڕی پارەی بەنزین</label>
+            <input type="number" id="fuelAmount" name="fuelAmount" min="0" step="any">
+          </div>
+          <div class="form-field">
+            <label for="fuelDate">بەروار</label>
+            <input type="date" id="fuelDate" name="fuelDate">
           </div>
         </div>
 
@@ -104,8 +116,8 @@
 
       <button type="button" id="summaryBtn" class="btn-summary">کۆی زانیاریەکان</button>
 
-      <section class="records-section">
-        <h2>تۆمارەکانم</h2>
+      <section class="records-section" id="myRecordsSection">
+        <h2 id="recordsTitle">تۆمارەکانم</h2>
         <ul id="recordsList" class="records-list"></ul>
         <p id="emptyMsg" class="empty-msg">هێشتا هیچ تۆمارێک نییە</p>
       </section>

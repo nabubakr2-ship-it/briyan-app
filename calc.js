@@ -115,7 +115,7 @@ function renderOwnerInfo(mobile, payType = "") {
   const ownerNameRef =
     (viewings[0] || promises[0] || started[0] || completed[0] || {}).ownerName || "";
   const entries = loadJSON(WORKERS_KEY).filter(
-    (r) => !r.archived && (r.ownerMobile === mobile || (ownerNameRef !== "" && r.ownerName === ownerNameRef))
+    (r) => r.ownerMobile === mobile || (ownerNameRef !== "" && r.ownerName === ownerNameRef)
   );
 
   const myExpenses = loadJSON("myExpenses").filter((r) => r.ownerMobile === mobile);
@@ -193,7 +193,7 @@ function renderOwnerInfo(mobile, payType = "") {
         .filter(Boolean)
         .join("، ");
       html += `<tr>
-        <td>${escapeHtml(e.workerName || "—")}</td>
+        <td>${escapeHtml(e.workerName || "—")}${e.archived ? " (ئەرشیف)" : ""}</td>
         <td>${formatDate(e.entryDate)}</td>
         <td>${escapeHtml(e.dailyStatus || "—")}</td>
         <td>${formatNum(num(e.dailyRate))}</td>
@@ -218,7 +218,7 @@ document.addEventListener("DOMContentLoaded", () => {
     completed = loadJSON(COMPLETED_KEY);
     const ownersTotal = completed.reduce((s, r) => s + iqdAmt(r), 0);
 
-  const entries = loadJSON(WORKERS_KEY).filter((r) => !r.archived);
+  const entries = loadJSON(WORKERS_KEY);
   const workersTotal = entries.reduce((s, r) => {
     const exp = (r.items || []).reduce((x, it) => x + num(it.amount), 0);
     return s + num(r.dailyRate) + exp;
@@ -269,10 +269,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const modal = document.getElementById("ownerModal");
   const select = document.getElementById("ownerInfoSelect");
-  collectOwners().forEach((o) => {
+  const ownerMap2 = new Map();
+  completed
+    .filter((r) => !r.archived && ["نەقد", "قەرز", "قیست"].includes(r.paymentType) && r.ownerName && r.mobile)
+    .forEach((r) => {
+      if (!ownerMap2.has(r.mobile)) ownerMap2.set(r.mobile, r.ownerName);
+    });
+  ownerMap2.forEach((name, mobile) => {
     const opt = document.createElement("option");
-    opt.value = o.mobile;
-    opt.textContent = `${o.ownerName} — ${o.mobile}`;
+    opt.value = mobile;
+    opt.textContent = `${name} — ${mobile}`;
     select.appendChild(opt);
   });
   select.addEventListener("change", () => renderOwnerInfo(select.value));
@@ -310,7 +316,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const o = get(r.ownerMobile, "");
       o.expense += itemsSum(r);
     });
-    loadJSON(WORKERS_KEY).filter((r) => !r.archived).forEach((e) => {
+    loadJSON(WORKERS_KEY).forEach((e) => {
       const o = get(e.ownerMobile, e.ownerName);
       o.worker += num(e.dailyRate) + itemsSum(e);
     });
@@ -366,7 +372,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const ownerMap = new Map();
       completed
-        .filter((r) => r.paymentType === pay && r.ownerName && r.mobile)
+        .filter((r) => r.paymentType === pay && !r.archived && r.ownerName && r.mobile)
         .forEach((r) => {
           if (!ownerMap.has(r.mobile)) ownerMap.set(r.mobile, r.ownerName);
         });

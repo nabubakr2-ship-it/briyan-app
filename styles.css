@@ -1131,9 +1131,16 @@ body {
   }
 }
 
+#infoModal {
+  justify-content: flex-start;
+  padding-inline-start: 8px;
+  padding-inline-end: 0;
+}
+
 #infoModal .modal-card {
-  width: calc(100% - 14px);
-  margin-inline-end: 14px;
+  width: 96vw;
+  max-width: 480px;
+  margin-inline-end: 0;
 }
 
 .items-head.exp-head,
@@ -1157,4 +1164,30 @@ body {
 .item-row select:focus {
   outline: none;
   background: #f5f8fc;
+}
+
+@media (max-width: 640px) {
+  #summaryBody {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #summaryBody .summary-table {
+    font-size: 0.72rem;
+    min-width: 100%;
+  }
+
+  #summaryBody .summary-table th,
+  #summaryBody .summary-table td {
+    padding: 5px 4px;
+    font-size: 0.72rem;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  #summaryBody .btn-info {
+    padding: 4px 8px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
 }

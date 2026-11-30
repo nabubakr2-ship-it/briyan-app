@@ -208,11 +208,11 @@ function openInfo(r) {
   }
 
   const entries = loadRecordsFrom("workerEntries").filter(
-    (e) => !e.archived && (e.ownerMobile === r.mobile || (r.ownerName && e.ownerName === r.ownerName))
+    (e) => e.ownerMobile === r.mobile || (r.ownerName && e.ownerName === r.ownerName)
   );
   if (entries.length) {
     html += `<h3 class="info-section">زانیاری کرێکار</h3><table class="summary-table"><thead><tr>
-      <th>کرێکار</th><th>بەروار</th><th>دۆخ</th><th>ڕۆژانە</th><th>مەسروفات</th><th>کۆی پارە</th>
+      <th>کرێکار</th><th>بەروار</th><th>ڕۆژانە</th><th>مەسروفات</th><th>کۆی پارە</th>
     </tr></thead><tbody>`;
     entries.slice().reverse().forEach((e) => {
       const exp = (e.items || []).reduce((s, it) => s + (parseFloat(it.amount) || 0), 0);
@@ -222,9 +222,8 @@ function openInfo(r) {
         .join("، ");
       const rate = parseFloat(e.dailyRate) || 0;
       html += `<tr>
-        <td>${escapeHtml(e.workerName || "—")}</td>
+        <td>${escapeHtml(e.workerName || "—")}${e.archived ? " (ئەرشیف)" : ""}</td>
         <td>${formatDate(e.entryDate)}</td>
-        <td>${escapeHtml(e.dailyStatus || "—")}</td>
         <td>${formatNum(rate)}</td>
         <td>${escapeHtml(itemNames || "—")}</td>
         <td>${formatNum(rate + exp)}</td>
@@ -232,6 +231,18 @@ function openInfo(r) {
     });
     html += "</tbody></table>";
   }
+
+  const expTotal = items.reduce((s, it) => s + (parseFloat(it.amount) || 0), 0);
+  const workerRate = entries.reduce((s, e) => s + (parseFloat(e.dailyRate) || 0), 0);
+  const workerExp = entries.reduce(
+    (s, e) => s + (e.items || []).reduce((x, it) => x + (parseFloat(it.amount) || 0), 0),
+    0
+  );
+  const expAll = expTotal + workerExp;
+  html += `<h3 class="info-section">کۆی گشتی</h3>`;
+  html += infoRow("کۆی کرێکاری ئەم ئیشە", `${formatNum(workerRate)} د.ع`);
+  html += infoRow("کۆی مەسروفاتی ئەم ئیشە", `${formatNum(expAll)} د.ع`);
+  html += infoRow("کۆی گشتی", `${formatNum(workerRate + expAll)} د.ع`);
 
   document.getElementById("infoBody").innerHTML = html || "<p class='empty-msg'>زانیاری نییە</p>";
   document.getElementById("infoModal").hidden = false;

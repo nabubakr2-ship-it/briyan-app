@@ -282,6 +282,35 @@ function openInfo(r) {
         .join("");
   }
 
+  let workerEntries = [];
+  try {
+    workerEntries = JSON.parse(localStorage.getItem("workerEntries")) || [];
+  } catch {}
+  const wEntries = workerEntries.filter(
+    (e) => e.ownerMobile === r.mobile || (r.ownerName && e.ownerName === r.ownerName)
+  );
+  if (wEntries.length) {
+    html += `<h3 class="info-section">زانیاری کرێکار</h3><table class="summary-table"><thead><tr>
+      <th>کرێکار</th><th>بەروار</th><th>ڕۆژانە</th><th>مەسروفات</th><th>کۆی پارە</th>
+    </tr></thead><tbody>`;
+    wEntries.slice().reverse().forEach((e) => {
+      const wExp = (e.items || []).reduce((x, it) => x + (parseFloat(it.amount) || 0), 0);
+      const itemNames = (e.items || [])
+        .map((it) => [it.type, it.amount].filter(Boolean).join(": "))
+        .filter(Boolean)
+        .join("، ");
+      const rate = parseFloat(e.dailyRate) || 0;
+      html += `<tr>
+        <td>${escapeHtml(e.workerName || "—")}${e.archived ? " (ئەرشیف)" : ""}</td>
+        <td>${formatDate(e.entryDate)}</td>
+        <td>${formatNum(rate)}</td>
+        <td>${escapeHtml(itemNames || "—")}</td>
+        <td>${formatNum(rate + wExp)}</td>
+      </tr>`;
+    });
+    html += "</tbody></table>";
+  }
+
   document.getElementById("modalBody").innerHTML = html || "<p class='empty-msg'>زانیاری نییە</p>";
   document.getElementById("infoModal").hidden = false;
 }

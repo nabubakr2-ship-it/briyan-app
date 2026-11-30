@@ -57,6 +57,36 @@ function infoRow(k, v) {
   return v ? `<div class="info-row"><span>${k}</span><span>${escapeHtml(String(v))}</span></div>` : "";
 }
 
+function num(v) {
+  return parseFloat(v) || 0;
+}
+
+function iqdAmt(r) {
+  if (r.totalIqd !== undefined && r.totalIqd !== "" && r.totalIqd !== null) {
+    return num(r.totalIqd);
+  }
+  const raw = num(r.grandTotal || r.total);
+  if (r.jobType !== "محالەجە") return raw;
+  const rate = num(r.dollarRate) || num(localStorage.getItem("lastDollarRate"));
+  return rate ? raw * rate : raw;
+}
+
+function loadWorkerEntries() {
+  try {
+    return JSON.parse(localStorage.getItem("workerEntries")) || [];
+  } catch {
+    return [];
+  }
+}
+
+function loadMyExpenses() {
+  try {
+    return JSON.parse(localStorage.getItem("myExpenses")) || [];
+  } catch {
+    return [];
+  }
+}
+
 function openInfo(r) {
   const h = r.history || {};
   const v = h.viewing || {};
@@ -97,15 +127,87 @@ function openInfo(r) {
       html += `<div class="info-row"><span>${escapeHtml(it.type)}</span><span>${escapeHtml(String(it.amount))}</span></div>`;
     });
   }
+
+  const entries = loadWorkerEntries().filter(
+    (e) => e.ownerMobile === r.mobile || (r.ownerName && e.ownerName === r.ownerName)
+  );
+  const workerRate = entries.reduce((sum, e) => sum + num(e.dailyRate), 0);
+  const workerExp = entries.reduce(
+    (sum, e) => sum + (e.items || []).reduce((x, it) => x + num(it.amount), 0),
+    0
+  );
+  const expAll = items.reduce((sum, it) => sum + num(it.amount), 0) + workerExp;
+
+  if (entries.length) {
+    html += `<h3 class="info-section">زانیاری کرێکار</h3><table class="summary-table"><thead><tr>
+      <th>کرێکار</th><th>بەروار</th><th>ڕۆژانە</th><th>مەسروفات</th><th>کۆی پارە</th>
+    </tr></thead><tbody>`;
+    entries.slice().reverse().forEach((e) => {
+      const wExp = (e.items || []).reduce((x, it) => x + num(it.amount), 0);
+      const itemNames = (e.items || [])
+        .map((it) => [it.type, it.amount].filter(Boolean).join(": "))
+        .filter(Boolean)
+        .join("، ");
+      const rate = num(e.dailyRate);
+      html += `<tr>
+        <td>${escapeHtml(e.workerName || "—")}${e.archived ? " (ئەرشیف)" : ""}</td>
+        <td>${formatDate(e.entryDate)}</td>
+        <td>${formatNum(rate)}</td>
+        <td>${escapeHtml(itemNames || "—")}</td>
+        <td>${formatNum(rate + wExp)}</td>
+      </tr>`;
+    });
+    html += "</tbody></table>";
+  }
+
+  html += `<h3 class="info-section">کۆی گشتی</h3>`;
+  html += infoRow("کۆی کرێکاری ئەم ئیشە", `${formatNum(workerRate)} د.ع`);
+  html += infoRow("کۆی مەسروفاتی ئەم ئیشە", `${formatNum(expAll)} د.ع`);
+  html += infoRow("کۆی گشتی", `${formatNum(workerRate + expAll)} د.ع`);
+
+  const jobTotal = iqdAmt(r);
+  const paidAmt =
+    (r.installmentsPaid || []).reduce((sum, p) => sum + num(p.amount), 0) +
+    (r.debtPayments || []).reduce((sum, p) => sum + num(p.amount), 0) +
+    (r.cashPayments || []).reduce((sum, p) => sum + num(p.amount), 0);
+  html += `<h3 class="info-section">پارە</h3>`;
+  html += infoRow("جۆری پارەدان", r.paymentType);
+  html += infoRow("کۆی پارە", `${formatNum(jobTotal)} د.ع`);
+  html += infoRow("وەرگیراو", `${formatNum(paidAmt)} د.ع`);
+  html += infoRow("ماوە", `${formatNum(Math.max(0, jobTotal - paidAmt))} د.ع`);
+
+  const myExp = loadMyExpenses()
+    .filter((e) => e.ownerMobile === r.mobile)
+    .reduce((sum, e) => sum + (e.items || []).reduce((x, it) => x + num(it.amount), 0), 0);
+  const expenseAll = items.reduce((sum, it) => sum + num(it.amount), 0) + myExp;
+  const workerMoney = workerRate + workerExp;
+  const profit = jobTotal - expenseAll - workerMoney;
+  html += `<h3 class="info-section">کۆی قازانج</h3>`;
+  html += infoRow("کۆی پارەی خاوەن ماڵ", `${formatNum(jobTotal)} د.ع`);
+  html += infoRow("کۆی مەسروفات", `${formatNum(expenseAll)} د.ع`);
+  html += infoRow("کۆی پارەی کرێکار", `${formatNum(workerMoney)} د.ع`);
+  html += infoRow("کۆی قازانج", `${formatNum(profit)} د.ع`);
+
   document.getElementById("infoBody").innerHTML = html;
   document.getElementById("infoModal").hidden = false;
 }
 
 let currentPay = "";
+let searchText = "";
+
+function matchesSearch(r) {
+  if (!searchText) return true;
+  const q = searchText.toLowerCase();
+  return [r.ownerName, r.mobile, r.jobType, r.address, formatDate(r.completeDate)]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase()
+    .includes(q);
+}
 
 function render() {
   const records = loadRecords()
-    .filter((r) => r.archived && (!currentPay || r.paymentType === currentPay))
+    .filter((r) => r.archived && (!currentPay || r.paymentType === currentPay) && matchesSearch(r))
     .slice()
     .reverse();
   const list = document.getElementById("recordsList");
@@ -168,6 +270,14 @@ document.addEventListener("DOMContentLoaded", () => {
       render();
     });
   });
+
+  const searchBox = document.getElementById("searchBox");
+  if (searchBox) {
+    searchBox.addEventListener("input", () => {
+      searchText = searchBox.value.trim();
+      render();
+    });
+  }
 
   const modal = document.getElementById("infoModal");
   document.getElementById("infoClose").addEventListener("click", () => {

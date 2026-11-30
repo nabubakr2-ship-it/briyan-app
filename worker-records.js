@@ -68,8 +68,10 @@ function renderSummaryTable() {
     .reverse();
   const records = all.filter((r) =>
     summaryMode === "day"
-      ? (parseFloat(r.dailyRate) || 0) > 0 || r.dailyStatus
-      : (r.items || []).length > 0
+      ? !r.fuel && r.kind !== "fuel" && ((parseFloat(r.dailyRate) || 0) > 0 || (r.dailyStatus && r.dailyStatus !== "بەنزین"))
+      : summaryMode === "fuel"
+        ? r.fuel || r.kind === "fuel"
+        : (r.items || []).length > 0 && !r.fuel && r.kind !== "fuel"
   );
   let html = "";
   let grand = 0;
@@ -89,6 +91,22 @@ function renderSummaryTable() {
           <td>${escapeHtml(r.dailyStatus || "—")}</td>
           <td>${formatNum(rate)} د.ع</td>
           <td>${formatNum(rate)} د.ع</td>
+          <td><button type="button" class="btn-info" data-id="${r.id}">زانیاریەکان</button></td>
+        </tr>`;
+      });
+    } else if (summaryMode === "fuel") {
+      html = `<table class="summary-table">
+        <thead><tr>
+          <th>کرێکار</th><th>بەروار</th><th>بڕی پارە</th><th></th>
+        </tr></thead><tbody>`;
+      records.forEach((r) => {
+        const items = r.items || [];
+        const exp = items.reduce((sum, it) => sum + (parseFloat(it.amount) || 0), 0);
+        grand += exp;
+        html += `<tr>
+          <td>${escapeHtml(r.workerName || "—")}</td>
+          <td>${formatDate(r.entryDate)}</td>
+          <td>${formatNum(exp)} د.ع</td>
           <td><button type="button" class="btn-info" data-id="${r.id}">زانیاریەکان</button></td>
         </tr>`;
       });
@@ -292,14 +310,28 @@ document.addEventListener("DOMContentLoaded", () => {
     summaryMode = "day";
     tabDay.classList.add("active");
     tabExp.classList.remove("active");
+    const tf = document.getElementById("sumTabFuel");
+    if (tf) tf.classList.remove("active");
     renderSummaryTable();
   });
   tabExp.addEventListener("click", () => {
     summaryMode = "exp";
     tabExp.classList.add("active");
     tabDay.classList.remove("active");
+    const tf = document.getElementById("sumTabFuel");
+    if (tf) tf.classList.remove("active");
     renderSummaryTable();
   });
+  const tabFuel = document.getElementById("sumTabFuel");
+  if (tabFuel) {
+    tabFuel.addEventListener("click", () => {
+      summaryMode = "fuel";
+      tabFuel.classList.add("active");
+      tabDay.classList.remove("active");
+      tabExp.classList.remove("active");
+      renderSummaryTable();
+    });
+  }
 
   document.getElementById("filterWorker").addEventListener("change", (e) => {
     filterWorker = e.target.value;

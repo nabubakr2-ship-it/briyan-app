@@ -82,6 +82,7 @@ function escapeHtml(s) {
 }
 
 let capturedLoc = null;
+let activeSection = "day";
 
 function locLinkHtml(r) {
   if (r.lat != null && r.lng != null) {
@@ -102,30 +103,48 @@ function recordLeft(r) {
   return total - paid;
 }
 
+function recordKind(r) {
+  if (r.kind) return r.kind;
+  if (r.fuel) return "fuel";
+  const hasItems = (r.items || []).length > 0;
+  const hasRate = (parseFloat(r.dailyRate) || 0) > 0 || r.dailyStatus;
+  return hasItems && !hasRate ? "exp" : "day";
+}
+
 function renderRecords(workerId) {
+  const kind = activeSection === "fuel" ? "fuel" : activeSection === "exp" ? "exp" : "day";
+  const titleEl = document.getElementById("recordsTitle");
+  if (titleEl) {
+    titleEl.textContent =
+      kind === "fuel" ? "تۆمارەکانی بەنزین" : kind === "exp" ? "تۆمارەکانی مەسروفات" : "تۆمارەکانی ڕۆژانە";
+  }
   const records = loadJSON(STORAGE_KEY).filter(
-    (r) => r.workerId === workerId && !r.archived && recordLeft(r) > 0
+    (r) => r.workerId === workerId && !r.archived && recordKind(r) === kind
   );
   const list = document.getElementById("recordsList");
   const emptyMsg = document.getElementById("emptyMsg");
   list.innerHTML = "";
-
   if (records.length === 0) {
     emptyMsg.style.display = "block";
     return;
   }
   emptyMsg.style.display = "none";
-
   records.slice().reverse().forEach((r) => {
+    const exp = (r.items || []).reduce((x, it) => x + (parseFloat(it.amount) || 0), 0);
+    const itemNames = (r.items || [])
+      .map((it) => [it.type, it.amount].filter(Boolean).join(": "))
+      .filter(Boolean)
+      .join("، ");
+    const rate = parseFloat(r.dailyRate) || 0;
     const li = document.createElement("li");
     li.className = "record-item";
     li.innerHTML = `
       <div class="record-main">
-        <strong>${escapeHtml(r.ownerName || "—")}</strong>
-        <span class="record-meta">${escapeHtml(r.dailyStatus)}${r.jobType ? " — " + escapeHtml(r.jobType) : ""}${r.address ? " — " + escapeHtml(r.address) : ""}</span>
+        <strong>${escapeHtml(r.ownerName || "بەنزین")}</strong>
+        <span class="record-meta">${escapeHtml(formatDate(r.entryDate))}${r.dailyStatus && r.dailyStatus !== "بەنزین" ? " — " + escapeHtml(r.dailyStatus) : ""}${itemNames ? " — " + escapeHtml(itemNames) : ""}</span>
+        <span class="record-meta">${kind === "day" ? "ڕۆژانە: " + formatNum(rate) + " د.ع" : "خەرجی: " + formatNum(exp)} د.ع</span>
       </div>
       <div class="record-side">
-        <span class="record-mobile">${escapeHtml(formatDate(r.entryDate))}</span>
         ${locLinkHtml(r)}
         <button class="record-del" title="ڕەشکردنەوە">&times;</button>
       </div>
@@ -135,8 +154,7 @@ function renderRecords(workerId) {
         STORAGE_KEY,
         JSON.stringify(loadJSON(STORAGE_KEY).filter((x) => x.id !== r.id))
       );
-      renderRecords(worker.id);
-    });
+        });
     list.appendChild(li);
   });
 }
@@ -157,8 +175,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const modal = document.getElementById("summaryModal");
   document.getElementById("summaryBtn").addEventListener("click", () => {
+    const wantKind = activeSection === "fuel" ? "fuel" : activeSection === "exp" ? "exp" : "day";
     const mine = loadJSON(STORAGE_KEY).filter(
-      (r) => r.workerId === worker.id && !r.archived && recordLeft(r) > 0
+      (r) => r.workerId === worker.id && !r.archived && recordLeft(r) > 0 && recordKind(r) === wantKind
     );
     const rate = mine.reduce((s, r) => s + (parseFloat(r.dailyRate) || 0), 0);
     const expense = mine.reduce(
@@ -194,11 +213,43 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     document.getElementById("dayTable").innerHTML = tableHtml;
 
+    setTotalsVisible(true);
     document.getElementById("sumRate").textContent = formatNum(rate);
     document.getElementById("sumExpense").textContent = formatNum(expense);
     document.getElementById("sumGrand").textContent = formatNum(grand);
     modal.hidden = false;
   });
+  function setTotalsVisible(v) {
+    ["sumRate", "sumExpense", "sumGrand"].forEach((id) => {
+      const el = document.getElementById(id);
+      const row = el && el.closest(".info-row");
+      if (row) row.style.display = v ? "" : "none";
+    });
+  }
+
+  document.getElementById("totalBtn").addEventListener("click", () => {
+    const mine = loadJSON(STORAGE_KEY).filter(
+      (r) => r.workerId === worker.id && !r.archived
+    );
+    const sums = { day: 0, exp: 0, fuel: 0 };
+    mine.forEach((r) => {
+      const k = recordKind(r);
+      if (!(k in sums)) return;
+      const rate = parseFloat(r.dailyRate) || 0;
+      const ex = (r.items || []).reduce((x, it) => x + (parseFloat(it.amount) || 0), 0);
+      sums[k] += rate + ex;
+    });
+    const grand = sums.day + sums.exp + sums.fuel;
+    const esc = escapeHtml;
+    document.getElementById("dayTable").innerHTML = `
+      <div class="info-row"><span>کۆی کاری ڕۆژانە</span><span>${formatNum(sums.day)} د.ع</span></div>
+      <div class="info-row"><span>کۆی مەسروفات</span><span>${formatNum(sums.exp)} د.ع</span></div>
+      <div class="info-row"><span>کۆی بەنزین</span><span>${formatNum(sums.fuel)} د.ع</span></div>
+      <div class="info-row total-row"><span>کۆی گشتی</span><span>${formatNum(grand)} د.ع</span></div>`;
+    setTotalsVisible(false);
+    modal.hidden = false;
+  });
+
   document.getElementById("summaryClose").addEventListener("click", () => {
     modal.hidden = true;
   });
@@ -222,19 +273,30 @@ document.addEventListener("DOMContentLoaded", () => {
   const secDay = document.getElementById("secDay");
   const secExp = document.getElementById("secExp");
   const secAddr = document.getElementById("secAddr");
+  const secFuel = document.getElementById("secFuel");
+  const tabFuel = document.getElementById("tabFuel");
   const formActions = form.querySelector(".form-actions");
+  const summaryBtn = document.getElementById("summaryBtn");
   function showSection(which) {
+    activeSection = which;
     secDay.hidden = which !== "day";
     secExp.hidden = which !== "exp";
     secAddr.hidden = which !== "addr";
+    secFuel.hidden = which !== "fuel";
     tabDay.classList.toggle("active", which === "day");
     tabExp.classList.toggle("active", which === "exp");
     tabAddr.classList.toggle("active", which === "addr");
+    tabFuel.classList.toggle("active", which === "fuel");
     if (formActions) formActions.hidden = which === "addr";
+    if (summaryBtn) summaryBtn.hidden = which === "addr";
+    const recSec = document.getElementById("myRecordsSection");
+    if (recSec) recSec.hidden = which === "addr";
+    if (which !== "addr") renderRecords(worker.id);
   }
   tabDay.addEventListener("click", () => showSection("day"));
   tabExp.addEventListener("click", () => showSection("exp"));
   tabAddr.addEventListener("click", () => showSection("addr"));
+  tabFuel.addEventListener("click", () => showSection("fuel"));
 
   const owners = collectOwners();
   [ownerSelect, expOwnerSelect, form.addrOwnerSelect].forEach((sel) => {
@@ -257,44 +319,21 @@ document.addEventListener("DOMContentLoaded", () => {
     const rec = works[works.length - 1];
     form.address.value = rec && rec.address ? rec.address : "";
     capturedLoc = rec && rec.lat != null && rec.lng != null ? { lat: rec.lat, lng: rec.lng } : null;
-    document.getElementById("locStatus").textContent = capturedLoc
-      ? "لۆکەیشنی خاوەن ماڵ ئامادەیە ✓"
-      : "";
+    const locInfo = document.getElementById("addrLocInfo");
+    if (capturedLoc) {
+      locInfo.innerHTML = `<a class="loc-link" href="https://www.google.com/maps?q=${capturedLoc.lat},${capturedLoc.lng}" target="_blank" rel="noopener">🗺 گۆگڵ ماپ</a>`;
+    } else {
+      locInfo.textContent = "لۆکەیشنی بۆ ئەم خاوەن ماڵە نییە";
+    }
   });
 
   const today = new Date().toISOString().slice(0, 10);
   form.entryDate.value = today;
   form.expDate.value = today;
+  if (form.fuelDate) form.fuelDate.value = today;
 
   addItemRow();
   document.getElementById("itemsBody").addEventListener("input", updateTotal);
-
-  const locBtn = document.getElementById("locBtn");
-  const locStatus = document.getElementById("locStatus");
-  locBtn.addEventListener("click", () => {
-    if (capturedLoc) {
-      locStatus.textContent = "لۆکەیشنی خاوەن ماڵ ئامادەیە ✓";
-      return;
-    }
-    if (!navigator.geolocation) {
-      alert("ئەم وێبگەڕە لۆکەیشن پشتگیری ناکات");
-      return;
-    }
-    locBtn.disabled = true;
-    locStatus.textContent = "چاوەڕوان بە…";
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        capturedLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        locStatus.textContent = "لۆکەیشن وەرگیرا ✓";
-        locBtn.disabled = false;
-      },
-      () => {
-        locStatus.textContent = "نەتوانرا لۆکەیشن بهێندرێت";
-        locBtn.disabled = false;
-      },
-      { enableHighAccuracy: true, timeout: 15000 }
-    );
-  });
 
   statusSelect.addEventListener("change", () => {
     const s = statusSelect.value;
@@ -309,6 +348,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
+
+    if (activeSection === "fuel") {
+      const amt = parseFloat(form.fuelAmount.value);
+      if (!amt || amt <= 0) {
+        alert("بڕی پارەی بەنزین بنووسە");
+        return;
+      }
+      const records = loadJSON(STORAGE_KEY);
+      records.push({
+        id: Date.now(),
+        workerId: worker.id,
+        workerName: worker.name,
+        workerMobile: worker.mobile,
+        ownerName: "بەنزین",
+        ownerMobile: "",
+        dailyStatus: "بەنزین",
+        dailyRate: "0",
+        entryDate: form.fuelDate.value || today,
+        expDate: form.fuelDate.value || today,
+        items: [{ type: "بەنزین", amount: form.fuelAmount.value }],
+        fuel: true,
+        kind: "fuel",
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      form.fuelAmount.value = "";
+      form.fuelDate.value = today;
+      renderRecords(worker.id);
+      alert("تۆمارکرا");
+      return;
+    }
 
     const items = [...document.querySelectorAll(".item-row")]
       .map((row) => ({
@@ -346,13 +415,15 @@ document.addEventListener("DOMContentLoaded", () => {
       entryDate: form.entryDate.value || form.expDate.value,
       expDate: form.expDate.value,
       items,
+      kind: activeSection === "exp" ? "exp" : "day",
       address: form.address.value.trim(),
       ...(capturedLoc ? { lat: capturedLoc.lat, lng: capturedLoc.lng } : {}),
     });
     localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
     form.reset();
     capturedLoc = null;
-    document.getElementById("locStatus").textContent = "";
+    const locInfo = document.getElementById("addrLocInfo");
+    if (locInfo) locInfo.textContent = "";
     form.entryDate.value = today;
     form.expDate.value = today;
     rateInput.readOnly = false;
@@ -362,6 +433,5 @@ document.addEventListener("DOMContentLoaded", () => {
     renderRecords(worker.id);
     alert("تۆمارکرا");
   });
-
   renderRecords(worker.id);
 });
