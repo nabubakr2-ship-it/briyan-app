@@ -1199,3 +1199,29 @@ body {
   font-size: 0.78rem;
   white-space: nowrap;
 }
+
+@media (max-width: 640px) {
+  .section-btns {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .section-btn {
+    flex: 1 1 30%;
+    min-width: 0;
+    padding: 10px 6px;
+    font-size: 0.9rem;
+    border-radius: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .record-item {
+    flex-wrap: wrap;
+  }
+
+  .record-meta {
+    word-break: break-word;
+  }
+}
